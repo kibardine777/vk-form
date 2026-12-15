@@ -155,6 +155,31 @@
     </div>
 </div>
 
+<div id="proModal" class="container hidden" style="position:fixed; top:50%; left:50%; transform:translate(-50%, -50%); z-index:9999; box-shadow: 0 10px 30px rgba(0,0,0,0.25); width: 92%; max-width: 380px; padding: 24px; text-align: left; background: linear-gradient(145deg, #1e2024, #2a2d32); color: #fff;">
+    <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px;">
+        <h3 style="margin: 0; font-size: 19px; color: #fff;">⭐️ Тариф PRO</h3>
+        <span style="background: rgba(255,255,255,0.12); padding: 4px 10px; border-radius: 20px; font-size: 12px; font-weight: 600;">до 10 форм</span>
+    </div>
+    <p style="margin: 0 0 16px 0; font-size: 13px; color: #a1a6b0; line-height: 1.45;">
+        Откройте <b>Ловец лидов</b>, интеграции с <b>CRM / Webhook</b>, Колесо Фортуны, свой экран благодарности и выгрузку в Excel. При продлении дни суммируются.
+    </p>
+    <div style="display: flex; flex-direction: column; gap: 10px;">
+        <button type="button" onclick="payTariff('1month')" style="display: flex; justify-content: space-between; align-items: center; background: rgba(255,255,255,0.08); color: #fff; padding: 14px 16px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.08); font-size: 15px;">
+            <span style="font-weight: 500;">1 месяц</span>
+            <span style="font-weight: 600;">249 ₽</span>
+        </button>
+        <button type="button" onclick="payTariff('3months')" style="display: flex; justify-content: space-between; align-items: center; background: rgba(255,255,255,0.08); color: #fff; padding: 14px 16px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.08); font-size: 15px;">
+            <span style="font-weight: 500;">3 месяца</span>
+            <span style="font-weight: 600;">669 ₽</span>
+        </button>
+        <button type="button" onclick="payTariff('1year')" style="display: flex; justify-content: space-between; align-items: center; background: rgba(255,255,255,0.08); color: #fff; padding: 14px 16px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.08); font-size: 15px;">
+            <span style="font-weight: 500;">1 год</span>
+            <span style="font-weight: 600;">2399 ₽</span>
+        </button>
+    </div>
+    <button type="button" onclick="closeProModal()" style="margin-top: 14px; background: rgba(255,255,255,0.12); color: #fff; padding: 12px; font-size: 14px;">Закрыть</button>
+</div>
+    
 <div id="loading">
     <div class="loader-spinner"></div><br>
     <span id="loadText">Загрузка системы...</span>
@@ -284,16 +309,19 @@
         <span style="font-size: 14px; line-height: 1.4;"><b>Уведомлять в личку ВК</b>, если человек открыл форму, но за 10 минут так и не отправил заявку (поймать брошенную форму).</span>
     </label>
     
-    <div id="proAbandonedLock" class="hidden" style="margin-bottom: 15px; padding: 10px; background: #f5f7f9; border-radius: 8px; border: 1px dashed #5181b8; color: #5181b8; font-size: 13px; text-align: center;">
-        ⭐ Эта функция доступна только на тарифе <b>PRO</b>
+    <div id="proAbandonedLock" class="hidden" style="margin-bottom: 15px; padding: 12px; background: #f5f7f9; border-radius: 10px; border: 1px dashed #5181b8; color: #5181b8; font-size: 13px; text-align: center;">
+        ⭐ Эта функция доступна только на тарифе <b>PRO</b><br>
+        <button type="button" onclick="openProModal()" style="margin-top: 8px; width: auto; padding: 7px 14px; font-size: 12px; background: #0077FF; color: #fff; border-radius: 8px;">Подключить PRO</button>
     </div>
+
     
     <hr style="border: 0; border-top: 1px solid #DCE1E6; margin: 20px 0;">
     <h3 style="font-size: 16px; text-align: left; margin-bottom: 10px;">🎉 Экран благодарности (после отправки):</h3>
             
-    <div id="proSuccessLock" class="hidden" style="margin-bottom: 15px; padding: 10px; background: #f5f7f9; border-radius: 8px; border: 1px dashed #5181b8; color: #5181b8; font-size: 13px; text-align: center;">
-        ⭐ Свой экран благодарности доступен на тарифе <b>PRO</b>
-    </div> <!-- ВОТ ЗДЕСЬ МЫ ВЕРНУЛИ ЗАКРЫВАЮЩИЙ ТЕГ -->
+    <div id="proSuccessLock" class="hidden" style="margin-bottom: 15px; padding: 12px; background: #f5f7f9; border-radius: 10px; border: 1px dashed #5181b8; color: #5181b8; font-size: 13px; text-align: center;">
+        ⭐ Свой экран благодарности и Колесо доступны на тарифе <b>PRO</b><br>
+        <button type="button" onclick="openProModal()" style="margin-top: 8px; width: auto; padding: 7px 14px; font-size: 12px; background: #0077FF; color: #fff; border-radius: 8px;">Подключить PRO</button>
+    </div>
     
     <label style="display: flex; align-items: flex-start; cursor: pointer; font-weight: normal; margin-bottom: 15px;">
         <input type="checkbox" id="editEnableRoulette" onchange="document.getElementById('rouletteFieldsContainer').classList.toggle('hidden', !this.checked)" style="width: 20px; height: 20px; margin-right: 10px; margin-top: 2px;">
@@ -325,9 +353,12 @@
     <hr style="border: 0; border-top: 1px solid #DCE1E6; margin: 20px 0;">
 
     <h3 style="font-size: 16px; text-align: left; margin-bottom: 10px;">🔌 Интеграции (PRO)</h3>
-<div id="proIntegrationsLock" class="hidden" style="margin-bottom: 15px; padding: 10px; background: #f5f7f9; border-radius: 8px; border: 1px dashed #5181b8; color: #5181b8; font-size: 13px; text-align: center;">
-    ⭐ Настройка интеграций доступна только на тарифе <b>PRO</b>
+
+<div id="proIntegrationsLock" class="hidden" style="margin-bottom: 15px; padding: 12px; background: #f5f7f9; border-radius: 10px; border: 1px dashed #5181b8; color: #5181b8; font-size: 13px; text-align: center;">
+    ⭐ Настройка интеграций доступна только на тарифе <b>PRO</b><br>
+    <button type="button" onclick="openProModal()" style="margin-top: 8px; width: auto; padding: 7px 14px; font-size: 12px; background: #0077FF; color: #fff; border-radius: 8px;">Подключить PRO</button>
 </div>
+
 <div class="integration-grid" id="integrationGrid">
     <div class="integration-card" onclick="openIntegration('amocrm')">
         <div class="integration-icon">🟠</div>
@@ -695,6 +726,18 @@
         document.body.classList.remove('no-scroll');
     }
 
+    function openProModal() {
+        document.getElementById('modalOverlay').classList.remove('hidden');
+        document.getElementById('proModal').classList.remove('hidden');
+        document.body.classList.add('no-scroll');
+    }
+
+    function closeProModal() {
+        document.getElementById('modalOverlay').classList.add('hidden');
+        document.getElementById('proModal').classList.add('hidden');
+        document.body.classList.remove('no-scroll');
+    }
+
     function updateIntegrationDots() {
         const types = ['telegram', 'max', 'amocrm', 'bitrix24', 'webhook'];
         types.forEach(t => {
@@ -963,10 +1006,9 @@
                     return d + ' дней';
                 };
                 
-                // Если осталось 3 дня или меньше — показываем кнопку и при клике открываем тарифы
-                let extendBtn = (diffDays <= 3) ? 
-                    `<br><button onclick="document.getElementById('promoBlock').classList.remove('hidden'); document.getElementById('promoBlock').scrollIntoView({behavior: 'smooth'})" style="background:none; border:1px solid #4bb34b; color:#4bb34b; border-radius:15px; padding:4px 12px; font-size:12px; cursor:pointer; margin-top:8px;">Продлить тариф</button>` 
-                    : '';
+                // Кнопка продления доступна всегда, пока активен срочный PRO
+                let extendBtn = `<br><button onclick="openProModal()" style="background:none; border:1px solid #4bb34b; color:#4bb34b; border-radius:15px; padding:5px 14px; font-size:12px; font-weight:600; cursor:pointer; margin-top:8px;">Продлить тариф</button>`;
+ 
 
                 if (diffDays > 0) {
                     badge.innerHTML = `⭐ У вас активен тариф PRO <br><span style="color: #818C99; font-weight: normal; font-size: 12px; margin-top: 4px; display: inline-block;">Осталось: ${getDaysText(diffDays)}</span>${extendBtn}`;
