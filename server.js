@@ -827,13 +827,14 @@ app.post('/api/webhook', async (req, res) => {
 
         try {
             const query = `
-                UPDATE forms 
-                SET is_pro = true, 
+                INSERT INTO forms (vk_group_id, fields, is_pro, pro_expires_at)
+                VALUES ($1, '[]'::jsonb, true, CURRENT_TIMESTAMP + INTERVAL '${interval}')
+                ON CONFLICT (vk_group_id)
+                DO UPDATE SET is_pro = true,
                     pro_expires_at = CASE 
-                        WHEN pro_expires_at > CURRENT_TIMESTAMP THEN pro_expires_at + INTERVAL '${interval}'
+                        WHEN forms.pro_expires_at > CURRENT_TIMESTAMP THEN forms.pro_expires_at + INTERVAL '${interval}'
                         ELSE CURRENT_TIMESTAMP + INTERVAL '${interval}'
                     END
-                WHERE vk_group_id = $1
             `;
             await pool.query(query, [vk_group_id]);
             console.log(`✅ Группа ${vk_group_id} купила PRO на ${interval}`);
