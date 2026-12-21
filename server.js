@@ -63,6 +63,18 @@ pool.query(`
 `).then(() => console.log('Таблица abandoned_leads готова к работе'))
   .catch(err => console.error('Ошибка создания таблицы abandoned_leads:', err));
 
+pool.query(`
+    CREATE TABLE IF NOT EXISTS lead_rate_limits (
+        vk_group_id VARCHAR(255),
+        form_id VARCHAR(255),
+        client_id VARCHAR(255),
+        last_submit_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY (vk_group_id, form_id, client_id)
+    )
+`).then(() => console.log('Таблица lead_rate_limits готова к работе'))
+  .catch(err => console.error('Ошибка создания таблицы lead_rate_limits:', err));
+
+
 // ==========================================
 // 2. Подключение к S3 Хранилищу (Timeweb)
 // ==========================================
@@ -492,10 +504,38 @@ app.post('/api/submit-lead', async (req, res) => {
             }
         }
 
-        // Проверяем, является ли запрос тестовым (разрешаем только админам)
+                // Проверяем, является ли запрос тестовым (разрешаем только админам)
         const role = urlParams.get('vk_viewer_group_role');
         const isOwner = urlParams.get('vk_viewer_id') === '52069477' || urlParams.get('vk_user_id') === '52069477';
         const isValidTest = Boolean(is_test && (role === 'admin' || role === 'editor' || isOwner));
+
+        // === ЗАЩИТА ОТ СПАМА И ДУБЛЕЙ ===
+        const signedUserId = urlParams.get('vk_user_id') || client_id;
+        if (!isValidTest && signedUserId && formCheck.rows.length > 0 && Array.isArray(formCheck.rows[0].fields)) {
+            const targetForm = formCheck.rows[0].fields.find(f => f.form_id === form_id);
+            if (targetForm && targetForm.anti_spam_enabled) {
+                const period = targetForm.anti_spam_period || '24h';
+                const limitCheck = await pool.query(
+                    'SELECT last_submit_at FROM lead_rate_limits WHERE vk_group_id = $1 AND form_id = $2 AND client_id = $3',
+                    [vk_group_id, form_id, String(signedUserId)]
+                );
+
+                if (limitCheck.rows.length > 0) {
+                    const lastSubmit = new Date(limitCheck.rows[0].last_submit_at);
+                    const hoursPassed = (Date.now() - lastSubmit.getTime()) / (1000 * 60 * 60);
+
+                    if (period === 'forever') {
+                        return res.status(429).json({ error: 'Вы уже отправляли заявку по этой форме.' });
+                    }
+                    if (period === '1h' && hoursPassed < 1) {
+                        return res.status(429).json({ error: 'Вы недавно уже оставляли заявку. Повторить можно через час.' });
+                    }
+                    if (period === '24h' && hoursPassed < 24) {
+                        return res.status(429).json({ error: 'Вы уже оставляли заявку сегодня. Повторная отправка доступна через 24 часа.' });
+                    }
+                }
+            }
+        }
 
         // Сохраняем в базу для Excel ТОЛЬКО реальные заявки
         if (!isValidTest) {
@@ -503,7 +543,18 @@ app.post('/api/submit-lead', async (req, res) => {
                 'INSERT INTO leads (vk_group_id, form_id, data) VALUES ($1, $2, $3)',
                 [vk_group_id, form_id, JSON.stringify(data)]
             );
+
+            // Фиксируем время последней отправки для защиты от дублей
+            if (signedUserId) {
+                await pool.query(`
+                    INSERT INTO lead_rate_limits (vk_group_id, form_id, client_id, last_submit_at)
+                    VALUES ($1, $2, $3, CURRENT_TIMESTAMP)
+                    ON CONFLICT (vk_group_id, form_id, client_id)
+                    DO UPDATE SET last_submit_at = CURRENT_TIMESTAMP
+                `, [vk_group_id, form_id, String(signedUserId)]);
+            }
         }
+
 
         // === ОТПРАВКА НА ПОЧТУ ===
         if (notify_emails) {
