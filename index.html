@@ -314,18 +314,29 @@
         <button type="button" onclick="openProModal()" style="margin-top: 8px; width: auto; padding: 7px 14px; font-size: 12px; background: #0077FF; color: #fff; border-radius: 8px;">Подключить PRO</button>
     </div>
 
-        <label style="display: flex; align-items: flex-start; cursor: pointer; font-weight: normal; margin-bottom: 10px;">
-        <input type="checkbox" id="editAntiSpam" onchange="document.getElementById('antiSpamOptions').classList.toggle('hidden', !this.checked)" style="width: 20px; height: 20px; margin-right: 10px; margin-top: 2px;">
-        <span style="font-size: 14px; line-height: 1.4;"><b>🛡️ Защита от спама и дублей</b> — ограничить повторную отправку формы с одного аккаунта ВК.</span>
-    </label>
-    <div id="antiSpamOptions" class="hidden" style="margin-bottom: 15px; padding: 12px; background: #F2F3F5; border-radius: 10px; border: 1px solid #DCE1E6;">
-        <label style="margin-bottom: 6px;">Как часто один человек может оставлять заявку:</label>
-        <select id="editAntiSpamPeriod" style="margin-bottom: 0; background: #fff;">
-            <option value="1h">Не чаще 1 раза в час</option>
-            <option value="24h" selected>Не чаще 1 раза в сутки (24 часа)</option>
-            <option value="forever">Только 1 раз (навсегда с одного аккаунта)</option>
-        </select>
+    <hr style="border: 0; border-top: 1px solid #DCE1E6; margin: 20px 0;">
+    <h3 style="font-size: 16px; text-align: left; margin-bottom: 10px;">🛡️ Защита от спама и дублей (PRO):</h3>
+
+    <div id="proAntiSpamLock" class="hidden" style="margin-bottom: 15px; padding: 12px; background: #f5f7f9; border-radius: 10px; border: 1px dashed #5181b8; color: #5181b8; font-size: 13px; text-align: center;">
+        ⭐ Защита от спама и дублей доступна только на тарифе <b>PRO</b><br>
+        <button type="button" onclick="openProModal()" style="margin-top: 8px; width: auto; padding: 7px 14px; font-size: 12px; background: #0077FF; color: #fff; border-radius: 8px;">Подключить PRO</button>
     </div>
+
+    <div id="antiSpamContainer">
+        <label style="display: flex; align-items: flex-start; cursor: pointer; font-weight: normal; margin-bottom: 10px;">
+            <input type="checkbox" id="editAntiSpam" onchange="document.getElementById('antiSpamOptions').classList.toggle('hidden', !this.checked)" style="width: 20px; height: 20px; margin-right: 10px; margin-top: 2px;">
+            <span style="font-size: 14px; line-height: 1.4;">Ограничить повторную отправку формы с одного аккаунта ВК.</span>
+        </label>
+        <div id="antiSpamOptions" class="hidden" style="margin-bottom: 15px; padding: 12px; background: #F2F3F5; border-radius: 10px; border: 1px solid #DCE1E6;">
+            <label style="margin-bottom: 6px;">Как часто один человек может оставлять заявку:</label>
+            <select id="editAntiSpamPeriod" style="margin-bottom: 0; background: #fff;">
+                <option value="1h">Не чаще 1 раза в час</option>
+                <option value="24h" selected>Не чаще 1 раза в сутки (24 часа)</option>
+                <option value="forever">Только 1 раз (навсегда с одного аккаунта)</option>
+            </select>
+        </div>
+    </div>
+
     
     <hr style="border: 0; border-top: 1px solid #DCE1E6; margin: 20px 0;">
     <h3 style="font-size: 16px; text-align: left; margin-bottom: 10px;">🎉 Экран благодарности (после отправки):</h3>
@@ -1062,6 +1073,11 @@
         // --- Добавляем блокировку интеграций ---
         const intLock = document.getElementById('proIntegrationsLock');
         const intGrid = document.getElementById('integrationGrid');
+        const spamLock = document.getElementById('proAntiSpamLock');
+        const spamContainer = document.getElementById('antiSpamContainer');
+        const spamCheck = document.getElementById('editAntiSpam');
+        const spamSelect = document.getElementById('editAntiSpamPeriod');
+
         
         if (!isUserPro) {
             lockMsg.classList.remove('hidden');
@@ -1072,6 +1088,14 @@
             abLock.classList.remove('hidden');
             abCheck.disabled = true;
             abCheck.checked = false;
+                        if (spamLock) spamLock.classList.remove('hidden');
+            if (spamContainer) {
+                spamContainer.style.opacity = '0.5';
+                spamContainer.style.pointerEvents = 'none';
+            }
+            if (spamCheck) { spamCheck.disabled = true; spamCheck.checked = false; }
+            if (spamSelect) spamSelect.disabled = true;
+
 
             // Блокируем интеграции
             if (intLock) intLock.classList.remove('hidden');
@@ -1087,6 +1111,14 @@
             
             abLock.classList.add('hidden');
             abCheck.disabled = false;
+                        if (spamLock) spamLock.classList.add('hidden');
+            if (spamContainer) {
+                spamContainer.style.opacity = '1';
+                spamContainer.style.pointerEvents = 'auto';
+            }
+            if (spamCheck) spamCheck.disabled = false;
+            if (spamSelect) spamSelect.disabled = false;
+
 
             // Разблокируем интеграции
             if (intLock) intLock.classList.add('hidden');
@@ -1896,7 +1928,7 @@
             }
 
             const spamKey = 'last_submit_' + data.form_id;
-            if (!isPreview && data.anti_spam_enabled) {
+            if (!isPreview && isUserPro && data.anti_spam_enabled) {
                 const lastSub = localStorage.getItem(spamKey);
                 if (lastSub) {
                     const period = data.anti_spam_period || '24h';
@@ -1998,9 +2030,10 @@
                     return;
                 }
 
-                if (!isPreview && data.anti_spam_enabled) {
+                if (!isPreview && isUserPro && data.anti_spam_enabled) {
                     localStorage.setItem(spamKey, Date.now().toString());
                 }
+
 
                 
                 // 3. Экран успеха
