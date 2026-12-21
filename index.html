@@ -314,6 +314,18 @@
         <button type="button" onclick="openProModal()" style="margin-top: 8px; width: auto; padding: 7px 14px; font-size: 12px; background: #0077FF; color: #fff; border-radius: 8px;">Подключить PRO</button>
     </div>
 
+        <label style="display: flex; align-items: flex-start; cursor: pointer; font-weight: normal; margin-bottom: 10px;">
+        <input type="checkbox" id="editAntiSpam" onchange="document.getElementById('antiSpamOptions').classList.toggle('hidden', !this.checked)" style="width: 20px; height: 20px; margin-right: 10px; margin-top: 2px;">
+        <span style="font-size: 14px; line-height: 1.4;"><b>🛡️ Защита от спама и дублей</b> — ограничить повторную отправку формы с одного аккаунта ВК.</span>
+    </label>
+    <div id="antiSpamOptions" class="hidden" style="margin-bottom: 15px; padding: 12px; background: #F2F3F5; border-radius: 10px; border: 1px solid #DCE1E6;">
+        <label style="margin-bottom: 6px;">Как часто один человек может оставлять заявку:</label>
+        <select id="editAntiSpamPeriod" style="margin-bottom: 0; background: #fff;">
+            <option value="1h">Не чаще 1 раза в час</option>
+            <option value="24h" selected>Не чаще 1 раза в сутки (24 часа)</option>
+            <option value="forever">Только 1 раз (навсегда с одного аккаунта)</option>
+        </select>
+    </div>
     
     <hr style="border: 0; border-top: 1px solid #DCE1E6; margin: 20px 0;">
     <h3 style="font-size: 16px; text-align: left; margin-bottom: 10px;">🎉 Экран благодарности (после отправки):</h3>
@@ -1119,6 +1131,11 @@
         document.getElementById('editPrivacy').value = formToCopy.privacy_url || '';
         // --- ЗАПОМИНАЕМ ГАЛОЧКУ ПРИ КОПИРОВАНИИ ---
         document.getElementById('editCatchAbandoned').checked = formToCopy.catch_abandoned || false;
+                const copyAntiSpam = formToCopy.anti_spam_enabled || false;
+        document.getElementById('editAntiSpam').checked = copyAntiSpam;
+        document.getElementById('antiSpamOptions').classList.toggle('hidden', !copyAntiSpam);
+        document.getElementById('editAntiSpamPeriod').value = formToCopy.anti_spam_period || '24h';
+
         
         currentGroupToken = formToCopy.group_token || ''; 
         if (currentGroupToken) {
@@ -1254,6 +1271,11 @@
         document.getElementById('editAdminIds').value = form.admin_vk_ids || (isNew ? viewerId : '');
         document.getElementById('editPrivacy').value = form.privacy_url || '';
         document.getElementById('editCatchAbandoned').checked = form.catch_abandoned || false;
+                const antiSpamOn = form.anti_spam_enabled || false;
+        document.getElementById('editAntiSpam').checked = antiSpamOn;
+        document.getElementById('antiSpamOptions').classList.toggle('hidden', !antiSpamOn);
+        document.getElementById('editAntiSpamPeriod').value = form.anti_spam_period || '24h';
+
         document.getElementById('editEnableRoulette').checked = form.roulette_enabled || false;
         document.getElementById('rouletteFieldsContainer').classList.toggle('hidden', !(form.roulette_enabled || false));
         
@@ -1341,6 +1363,9 @@
             success_btn_text: document.getElementById('editSuccessBtnText').value.trim(),
             success_btn_link: document.getElementById('editSuccessBtnLink').value.trim(),
             catch_abandoned: document.getElementById('editCatchAbandoned').checked,
+            anti_spam_enabled: document.getElementById('editAntiSpam').checked,
+            anti_spam_period: document.getElementById('editAntiSpamPeriod').value,
+
             integrations: currentIntegrations
         };
     }
@@ -1870,6 +1895,28 @@
                 }
             }
 
+            const spamKey = 'last_submit_' + data.form_id;
+            if (!isPreview && data.anti_spam_enabled) {
+                const lastSub = localStorage.getItem(spamKey);
+                if (lastSub) {
+                    const period = data.anti_spam_period || '24h';
+                    const hoursPassed = (Date.now() - parseInt(lastSub, 10)) / (1000 * 60 * 60);
+                    if (period === 'forever') {
+                        showNotify('Вы уже отправляли заявку по этой форме.', true);
+                        return;
+                    }
+                    if (period === '1h' && hoursPassed < 1) {
+                        showNotify('Вы недавно уже оставляли заявку. Повторить можно через час.', true);
+                        return;
+                    }
+                    if (period === '24h' && hoursPassed < 24) {
+                        showNotify('Вы уже оставляли заявку сегодня. Повторная отправка доступна через 24 часа.', true);
+                        return;
+                    }
+                }
+            }
+
+            
             const shouldSendTest = isPreview && document.getElementById('previewSendReal')?.checked;
 
             if (isPreview && !shouldSendTest) { 
@@ -1923,11 +1970,11 @@
                     }
                 }
                 
-                // 2. Отправка на почту и в базу (через наш бэкенд)
+                                // 2. Отправка на почту и в базу (через наш бэкенд)
                 const dbData = { ...formDataObj };
                 delete dbData['Форма (суть заявки)'];
 
-                await fetch('/api/submit-lead', {
+                const submitRes = await fetch('/api/submit-lead', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ 
@@ -1942,6 +1989,19 @@
                         is_test: isPreview
                     })
                 });
+
+                if (!submitRes.ok) {
+                    const errData = await submitRes.json().catch(() => ({}));
+                    showNotify(errData.error || 'Не удалось отправить заявку.', true);
+                    btn.disabled = false;
+                    btn.innerText = isPreview ? 'Отправить (тест)' : 'Отправить заявку';
+                    return;
+                }
+
+                if (!isPreview && data.anti_spam_enabled) {
+                    localStorage.setItem(spamKey, Date.now().toString());
+                }
+
                 
                 // 3. Экран успеха
                 if (isUserPro && data.roulette_enabled) {
