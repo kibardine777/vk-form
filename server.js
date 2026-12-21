@@ -511,7 +511,9 @@ app.post('/api/submit-lead', async (req, res) => {
 
         // === ЗАЩИТА ОТ СПАМА И ДУБЛЕЙ ===
         const signedUserId = urlParams.get('vk_user_id') || client_id;
-        if (!isValidTest && signedUserId && formCheck.rows.length > 0 && Array.isArray(formCheck.rows[0].fields)) {
+            const isGroupPro = formCheck.rows.length > 0 && formCheck.rows[0].is_pro && (!formCheck.rows[0].pro_expires_at || new Date(formCheck.rows[0].pro_expires_at) > new Date());
+        if (!isValidTest && isGroupPro && signedUserId && Array.isArray(formCheck.rows[0].fields)) {
+
             const targetForm = formCheck.rows[0].fields.find(f => f.form_id === form_id);
             if (targetForm && targetForm.anti_spam_enabled) {
                 const period = targetForm.anti_spam_period || '24h';
